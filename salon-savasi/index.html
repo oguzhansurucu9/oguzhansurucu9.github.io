@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#000000">
 <title>Salon Savaşı</title>
-<meta name="claude:search" content="Telefonun arka kamerasıyla yatay oynanan, artırılmış gerçeklik tarzı birinci şahıs nişancı oyunu prototipi. Oyuncu kamerada görünen kişileri tabanca, tüfek, pompalı veya dürbünlü keskin nişancı tüfeğiyle vurur, bomba atar ve 3 elemelik seriyle hava saldırısı çağırır. Koyu arayüz, alt kısımda silah seçme çubuğu, büyük FIRE ve AIM tuşları, ekranı sürükleyerek hareket eden nişangâh, gerçekçi 3D silah modelleri, boş kovanlar ve 2 dakikalık tur.">
+<meta name="claude:search" content="Telefonun arka kamerasıyla yatay oynanan, artırılmış gerçeklik tarzı birinci şahıs nişancı oyunu prototipi. Oyuncu kamerada görünen kişileri tabanca, tüfek, pompalı veya dürbünlü keskin nişancı tüfeğiyle vurur, bomba atar ve 3 elemelik seriyle hava saldırısı çağırır. İskelet takibiyle kafa, gövde, kol ve bacak isabetleri ayrı hasar verir; her rakibin üstünde vücut şemalı can kartı çıkar. Koyu arayüz, alt kısımda silah seçme çubuğu, büyük FIRE ve AIM tuşları, ekranı sürükleyerek hareket eden nişangâh, gerçekçi 3D silah modelleri, boş kovanlar ve 2 dakikalık tur.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
@@ -44,6 +44,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,138,31,.25)}}
 #pause{width:40px;height:40px;left:calc(16px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));font-size:14px;border-width:2px}
 #timer{position:absolute;left:calc(64px + env(safe-area-inset-left));top:calc(22px + env(safe-area-inset-top));font-weight:700;font-size:20px;font-style:italic;opacity:.9;text-shadow:0 1px 3px #000}
+#feed{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000}
+#feed div{background:rgba(0,0,0,.45);padding:2px 8px;border-radius:6px;border-left:3px solid #ff3b3b}
+#feed div.g{border-left-color:#ffd23f;color:#ffd23f}
 #streak{position:absolute;left:calc(64px + env(safe-area-inset-left));top:calc(48px + env(safe-area-inset-top));display:flex;gap:4px}
 #streak i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.3)}
 #streak i.f{background:#ff8a1f}
@@ -110,6 +113,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
     <button class="btn" id="pause" aria-label="Duraklat">❚❚</button>
     <div id="timer">02:00</div>
     <div id="streak"><i></i><i></i><i></i></div>
+    <div id="feed"></div>
     <div id="score">0<small>0 ELENDİ</small></div>
     <div id="status"></div>
     <div id="ammo"><div id="ammoTxt">17<small>/17</small></div><div id="wname">TABANCA</div><div id="bar"></div></div>
@@ -128,7 +132,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
       <li>Ekranı parmağınla sürükle → nişangâh hareket eder (FIRE basılıyken de)</li>
       <li>Boş yere çift dokun → nişangâh ortaya gelir</li>
       <li>4 silah: Tabanca · Tüfek · Pompalı · Sniper (alttaki çubuktan seç)</li>
-      <li>Kafa vuruşu = 2 kat hasar · Pompalı yakından çok sert vurur</li>
+      <li>Hasar bölgeye göre: Kafa 2x · Gövde 1x · Kol 0.75x · Bacak 0.6x</li>
+      <li>Pompalı yakından çok sert vurur</li>
       <li>Sniper'da AIM'e bas → dürbün açılır, tek atış eler</li>
       <li>3 eleme serisi = HAVA SALDIRISI · Her 2 elemede +1 bomba</li>
     </ul>
@@ -151,6 +156,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font
       <div><b id="eHead">0</b>KAFA</div>
       <div><b id="eAcc">0%</b>İSABET</div>
     </div>
+    <p id="eZones"></p>
     <p id="eFav"></p>
     <p id="eBest"></p>
     <button class="big" id="again">TEKRAR OYNA</button>
@@ -189,7 +195,7 @@ const S = {};
 function resetState() {
   Object.assign(S, {
     running: false, paused: false, time: ROUND, score: 0, kills: 0, heads: 0, shots: 0, hits: 0,
-    weapon: 'pistol', ammo: Object.fromEntries(KEYS.map(k => [k, WEAPONS[k].mag])), killsBy: Object.fromEntries(KEYS.map(k => [k, 0])),
+    weapon: 'pistol', ammo: Object.fromEntries(KEYS.map(k => [k, WEAPONS[k].mag])), killsBy: Object.fromEntries(KEYS.map(k => [k, 0])), zoneHits: { head: 0, body: 0, arm: 0, leg: 0 },
     reloading: 0, reloadDur: 1, reloadTimer: null,
     nades: 3, throwing: false, lastShot: 0, firing: false, aiming: false, bloom: 0,
     kick: 0, swapT: 0, shake: 0, flashT: 0, hm: null, locked: null,
@@ -200,7 +206,7 @@ function resetState() {
 resetState();
 
 let tracks = [], nextId = 1;
-const popups = [], sparks = [], grenades = [], booms = [], tracers = [], planes = [];
+const impacts = [], popups = [], sparks = [], grenades = [], booms = [], tracers = [], planes = [];
 
 /* ---------------- SES ---------------- */
 let AC = null, noiseBuf = null;
@@ -276,52 +282,85 @@ async function startCam() {
 }
 function setStatus(t) { $('status').textContent = t; }
 
-/* ---------------- KİŞİ ALGILAMA ---------------- */
-let detector = null, detKind = '';
+/* ---------------- KİŞİ ALGILAMA (iskelet) ---------------- */
+// Önce MediaPipe iskelet (pose) modeli: kafa, omuz, dirsek, kalça, diz, bilek noktaları → gerçek vücut bölgeleri.
+// Olmazsa kişi kutusu algılayıcıya düşer; o zaman bölgeler kutunun oranlarından tahmin edilir.
+let detector = null, detKind = '', forceCPU = false, detErrors = 0;
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const POSE_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const BOX_MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
 function loadScript(src) {
   return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 }
 async function loadDetector() {
   if (detector) return;
   setStatus('Hedef algılama yükleniyor…');
+  const dels = forceCPU ? ['CPU'] : ['GPU', 'CPU'];
+  let L = null, fs = null;
   try {
-    const V = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
-    const L = V.ObjectDetector ? V : V.default;
-    const fs = await L.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-    const make = delegate => L.ObjectDetector.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite', delegate },
-      runningMode: 'VIDEO', scoreThreshold: .35, maxResults: 6, categoryAllowlist: ['person']
-    });
-    try { detector = await make('GPU'); } catch (e) { detector = await make('CPU'); }
-    detKind = 'mp';
-    setStatus(camOK ? 'Hedef algılama hazır' : '');
-    setTimeout(() => setStatus(''), 2500);
-    return;
+    const V = await import(MP);
+    L = V.PoseLandmarker ? V : V.default;
+    fs = await L.FilesetResolver.forVisionTasks(MP + '/wasm');
   } catch (e) { console.warn('MediaPipe yüklenemedi', e); }
-  try {
-    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
-    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
-    detector = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
-    detKind = 'coco';
-    setStatus('Hedef algılama hazır');
-    setTimeout(() => setStatus(''), 2500);
-  } catch (e) {
-    console.warn(e);
-    setStatus('Hedef algılama yüklenemedi — internet bağlantını kontrol et');
+  if (L) {
+    for (const delegate of dels) {
+      try {
+        detector = await L.PoseLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: POSE_MODEL, delegate }, runningMode: 'VIDEO', numPoses: 4,
+          minPoseDetectionConfidence: .45, minPosePresenceConfidence: .45, minTrackingConfidence: .45
+        });
+        detKind = 'pose'; break;
+      } catch (e) { console.warn('pose', delegate, e); }
+    }
+    if (!detector) for (const delegate of dels) {
+      try {
+        detector = await L.ObjectDetector.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: BOX_MODEL, delegate }, runningMode: 'VIDEO', scoreThreshold: .35, maxResults: 6, categoryAllowlist: ['person']
+        });
+        detKind = 'mp'; break;
+      } catch (e) { console.warn('box', delegate, e); }
+    }
   }
+  if (!detector) {
+    try {
+      await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
+      await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+      detector = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+      detKind = 'coco';
+    } catch (e) {
+      console.warn(e);
+      setStatus('Hedef algılama yüklenemedi — internet bağlantını kontrol et');
+      return;
+    }
+  }
+  setStatus(detKind === 'pose' ? 'Vücut algılama hazır: kafa · gövde · kol · bacak' : 'Hedef algılama hazır');
+  setTimeout(() => setStatus(''), 3000);
 }
 function toScreen(b) {
   const vw = video.videoWidth, vh = video.videoHeight;
   const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
-  return { x: b.x * s + ox, y: b.y * s + oy, w: b.w * s, h: b.h * s };
+  return { x: b.x * s + ox, y: b.y * s + oy, w: b.w * s, h: b.h * s, kp: b.kp ? b.kp.map(p => ({ x: p.x * s + ox, y: p.y * s + oy, v: p.v })) : null };
 }
 let detBusy = false, lastDet = 0, lastTs = 0;
 async function runDetect(now) {
-  if (!detector || detBusy || !camOK || video.readyState < 2 || !video.videoWidth || now - lastDet < 90) return;
+  if (!detector || detBusy || !camOK || video.readyState < 2 || !video.videoWidth || now - lastDet < 70) return;
   detBusy = true; lastDet = now;
   try {
     let raw = [];
-    if (detKind === 'mp') {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (detKind === 'pose') {
+      const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
+      const r = detector.detectForVideo(video, ts);
+      raw = (r.landmarks || []).map(lm => {
+        const kp = lm.map(p => ({ x: p.x * vw, y: p.y * vh, v: p.visibility ?? 1 }));
+        const vis = kp.filter(p => p.v > .35 && p.x > -vw * .1 && p.x < vw * 1.1 && p.y > -vh * .1 && p.y < vh * 1.1);
+        if (vis.length < 4) return null;
+        let x0 = Math.min(...vis.map(p => p.x)), x1 = Math.max(...vis.map(p => p.x)), y0 = Math.min(...vis.map(p => p.y)), y1 = Math.max(...vis.map(p => p.y));
+        const pw = Math.max(x1 - x0, 20), ph = Math.max(y1 - y0, 20);
+        x0 -= pw * .12; x1 += pw * .12; y0 -= ph * .14; y1 += ph * .04;
+        return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, kp };
+      }).filter(Boolean);
+    } else if (detKind === 'mp') {
       const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
       const r = detector.detectForVideo(video, ts);
       raw = r.detections.map(d => ({ x: d.boundingBox.originX, y: d.boundingBox.originY, w: d.boundingBox.width, h: d.boundingBox.height }));
@@ -330,7 +369,15 @@ async function runDetect(now) {
       raw = r.filter(d => d.class === 'person').map(d => ({ x: d.bbox[0], y: d.bbox[1], w: d.bbox[2], h: d.bbox[3] }));
     }
     ingest(raw.map(toScreen), performance.now());
-  } catch (e) { console.warn(e); }
+    detErrors = 0;
+  } catch (e) {
+    console.warn(e);
+    // GPU iPhone'da takılırsa işlemciye geç
+    if (++detErrors >= 5 && !forceCPU && detKind !== 'coco') {
+      forceCPU = true; try { detector.close && detector.close(); } catch (x) {}
+      detector = null; detErrors = 0; loadDetector();
+    }
+  }
   detBusy = false;
 }
 function iou(a, b) {
@@ -338,38 +385,119 @@ function iou(a, b) {
   const i = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
   return i / (a.w * a.h + b.w * b.h - i || 1);
 }
+const newTrack = (d, now) => ({ id: nextId++, hp: 100, ghost: 100, ghostT: 0, dead: 0, x: d.x, y: d.y, w: d.w, h: d.h, tb: d, kp: null, tk: null, seen: now, hitT: 0,
+  zd: { head: 0, body: 0, arm: 0, leg: 0 }, zf: {} });
 function ingest(dets, now) {
+  // aynı kişiye iki kutu gelirse birini at
+  dets.sort((a, b) => b.w * b.h - a.w * a.h);
+  dets = dets.filter((d, i) => !dets.slice(0, i).some(o => iou(o, d) > .6));
   const used = new Set();
   for (const d of dets) {
-    let best = null, bi = .15;
+    let best = null, bi = .12;
     for (const t of tracks) { if (used.has(t)) continue; const v = iou(t.tb, d); if (v > bi) { bi = v; best = t; } }
     if (!best) {
+      let bd = Infinity;
       for (const t of tracks) {
         if (used.has(t)) continue;
-        const dx = (t.tb.x + t.tb.w / 2) - (d.x + d.w / 2), dy = (t.tb.y + t.tb.h / 2) - (d.y + d.h / 2);
-        if (Math.hypot(dx, dy) < Math.max(d.w, d.h) * .6) { best = t; break; }
+        const dist = Math.hypot((t.tb.x + t.tb.w / 2) - (d.x + d.w / 2), (t.tb.y + t.tb.h / 2) - (d.y + d.h / 2));
+        if (dist < Math.max(d.w, d.h) * .9 && dist < bd) { bd = dist; best = t; }
       }
     }
-    if (!best) { best = { id: nextId++, hp: 100, dead: 0, x: d.x, y: d.y, w: d.w, h: d.h, tb: d, seen: now, hitT: 0 }; tracks.push(best); }
-    best.tb = d; best.seen = now; used.add(best);
+    if (!best) { best = newTrack(d, now); tracks.push(best); }
+    best.tb = d; best.tk = d.kp; best.seen = now; used.add(best);
+    if (!d.kp) best.kp = null;
   }
-  tracks = tracks.filter(t => now - t.seen < 3000);
+  tracks = tracks.filter(t => now - t.seen < 4000);
 }
 // Nişan noktası A (S.ax, S.ay) dünya koordinatında; nişangâh ekranda C (S.cx, S.cy).
 // Görüntü A etrafında büyür ve A, C'ye taşınır. Ekran noktası → dünya:
 const toWorld = (px, py) => ({ x: S.ax + (px - S.cx - S.swX) / zoomNow, y: S.ay + (py - S.cy - S.swY) / zoomNow });
-function hitTest(wx, wy, now) {
-  let best = null, area = Infinity;
-  for (const t of tracks) {
-    if (now - t.seen > 500 || t.dead) continue;
-    const m = t.w * .04;
-    if (wx >= t.x - m && wx <= t.x + t.w + m && wy >= t.y - m && wy <= t.y + t.h + m && t.w * t.h < area) { best = t; area = t.w * t.h; }
+
+/* ---- vücut bölgeleri ---- */
+const ZONES = {
+  head: { name: 'KAFA', mul: 2, col: '#ffd23f', pts: 20 },
+  body: { name: 'GÖVDE', mul: 1, col: '#ffffff', pts: 10 },
+  arm:  { name: 'KOL', mul: .75, col: '#8fd3ff', pts: 8 },
+  leg:  { name: 'BACAK', mul: .6, col: '#a8ff8a', pts: 6 }
+};
+const ZKEYS = Object.keys(ZONES);
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1);
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+}
+function inPoly(p, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
   }
+  return c;
+}
+const polyDist = (p, poly) => Math.min(...poly.map((a, i) => segDist(p, a, poly[(i + 1) % poly.length])));
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32]];
+// iskelet noktalarından kafa çemberi, gövde dörtgeni, kol/bacak kapsülleri
+function zoneGeom(t) {
+  const k = t.kp; if (!k) return null;
+  const ok = i => k[i] && k[i].v > .35;
+  let sw = ok(11) && ok(12) ? dist2(k[11], k[12]) : t.w * .38;
+  sw = Math.max(sw, t.w * .2, 18);
+  let hc = null, hr = sw * .4;
+  if (ok(7) && ok(8)) { hc = mid(k[7], k[8]); hr = Math.max(hr, dist2(k[7], k[8]) * .65); }
+  else if (ok(0)) hc = { x: k[0].x, y: k[0].y };
+  else if (ok(7)) hc = k[7]; else if (ok(8)) hc = k[8];
+  if (hc && ok(0)) hc = { x: (hc.x + k[0].x) / 2, y: Math.min(hc.y, k[0].y) };
+  if (hc) hc = { x: hc.x, y: hc.y - hr * .3 };
+  let torso = null;
+  if (ok(11) && ok(12)) {
+    const L = k[11], R = k[12], dn = sw * 1.3;
+    const LH = ok(23) ? k[23] : { x: L.x, y: L.y + dn }, RH = ok(24) ? k[24] : { x: R.x, y: R.y + dn };
+    const c = { x: (L.x + R.x + LH.x + RH.x) / 4, y: (L.y + R.y + LH.y + RH.y) / 4 };
+    torso = [L, R, RH, LH].map(p => ({ x: c.x + (p.x - c.x) * 1.12, y: c.y + (p.y - c.y) * 1.06 }));
+  }
+  const limbs = [];
+  const seg = (a, b, zone, r) => { if (ok(a) && ok(b)) limbs.push({ a: k[a], b: k[b], zone, r }); };
+  seg(11, 13, 'arm', sw * .18); seg(13, 15, 'arm', sw * .15); seg(12, 14, 'arm', sw * .18); seg(14, 16, 'arm', sw * .15);
+  seg(23, 25, 'leg', sw * .24); seg(25, 27, 'leg', sw * .19); seg(24, 26, 'leg', sw * .24); seg(26, 28, 'leg', sw * .19);
+  seg(27, 31, 'leg', sw * .13); seg(28, 32, 'leg', sw * .13);
+  if (hc && ok(11) && ok(12)) limbs.push({ a: hc, b: mid(k[11], k[12]), zone: 'body', r: sw * .17 });
+  return { hc, hr, torso, limbs, sw };
+}
+// kutudan tahmin (iskelet yoksa)
+function boxZone(t, p, tol) {
+  if (p.x < t.x - tol || p.x > t.x + t.w + tol || p.y < t.y - tol || p.y > t.y + t.h + tol) return null;
+  const rx = (p.x - t.x) / t.w, ry = (p.y - t.y) / t.h, full = t.h / t.w > 1.7;
+  if (ry < (full ? .15 : .3) && rx > .28 && rx < .72) return 'head';
+  if (full && ry > .53) return 'leg';
+  if (ry > (full ? .15 : .3) && (rx < .2 || rx > .8)) return 'arm';
+  return 'body';
+}
+function zoneAt(t, p, tol) {
+  const g = zoneGeom(t);
+  if (!g) return boxZone(t, p, tol);
+  if (g.hc && dist2(p, g.hc) <= g.hr + tol) return 'head';
+  if (g.torso && (inPoly(p, g.torso) || polyDist(p, g.torso) <= tol)) return 'body';
+  let best = null, bd = Infinity;
+  for (const l of g.limbs) { const d = segDist(p, l.a, l.b) - l.r; if (d <= tol && d < bd) { bd = d; best = l.zone; } }
   return best;
+}
+function hitTest(wx, wy, now, tol = 0) {
+  const p = { x: wx, y: wy };
+  let best = null, area = Infinity, inBox = false;
+  for (const t of tracks) {
+    if (now - t.seen > 900 || t.dead) continue;
+    if (wx >= t.x && wx <= t.x + t.w && wy >= t.y && wy <= t.y + t.h) inBox = true;
+    const zone = zoneAt(t, p, tol);
+    if (zone && t.w * t.h < area) { best = { t, zone }; area = t.w * t.h; }
+  }
+  return best || (inBox ? { miss: true } : null);
 }
 
 /* ---------------- ATEŞ / HASAR ---------------- */
 const curSpread = () => { const w = WEAPONS[S.weapon]; return (S.aiming ? w.ads : w.hip) + S.bloom; };
+const SRC_NAME = { nade: 'BOMBA', air: 'HAVA SALDIRISI' };
 function tryFire(now) {
   const k = S.weapon, w = WEAPONS[k];
   if (!S.running || S.paused || S.reloading || S.throwing || S.swapT) return;
@@ -384,45 +512,59 @@ function tryFire(now) {
   const scoped = k === 'sniper' && S.aiming && zoomNow > 2.4;
   const ms = muzzleScreen(), m0 = toWorld(ms.x, ms.y);
   S.cyc = 1;
-  const hitsOn = new Map();
   const n = w.pellets || 1;
+  const tol = (n > 1 ? 3 : 12) / zoomNow; // tek mermide hafif isabet yardımı
+  const hitsOn = new Map();
+  let missIn = null;
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * sp;
     const p = toWorld(S.cx + Math.cos(a) * r, S.cy + Math.sin(a) * r);
-    const t = hitTest(p.x, p.y, now);
-    if (t) {
-      const head = p.y < t.y + t.h * .2;
-      let d = w.dmg * (head ? 2 : 1);
+    const h = hitTest(p.x, p.y, now, tol);
+    if (h && h.t) {
+      const t = h.t, z = ZONES[h.zone];
+      let d = w.dmg * z.mul;
       if (k === 'shotgun') d *= clamp(t.h / H * 1.5, .35, 1.15); // yakın = büyük kutu = sert
-      const h = hitsOn.get(t) || { d: 0, head: false, x: p.x, y: p.y };
-      h.d += d; h.head = h.head || head; hitsOn.set(t, h);
+      const e = hitsOn.get(t) || { d: 0, zone: h.zone, x: p.x, y: p.y, n: 0 };
+      e.d += d; e.n++;
+      if (z.mul > ZONES[e.zone].mul) { e.zone = h.zone; e.x = p.x; e.y = p.y; }
+      hitsOn.set(t, e);
+      impacts.push({ x: p.x, y: p.y, t0: now, col: z.col, zone: h.zone, tid: t.id, big: n === 1 });
     } else {
+      if (h && h.miss && n === 1) missIn = p;
       const c = n > 1 ? 2 : 6;
       for (let j = 0; j < c; j++) sparks.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .8) * 260, life: .35 });
     }
     if ((w.tracer || (n > 1 && i < 4)) && !scoped) tracers.push({ x0: m0.x, y0: m0.y, x1: p.x, y1: p.y, t0: now });
   }
-  for (const [t, h] of hitsOn) damage(t, h.d, h.head, h.x, h.y, now, k);
+  for (const [t, e] of hitsOn) damage(t, e.d, e.zone, e.x, e.y, now, k, n > 1 ? e.n + '/' + n : '');
   if (hitsOn.size) S.hits++;
+  else if (missIn) popups.push({ x: missIn.x, y: missIn.y, txt: 'ISKA', col: 'rgba(255,255,255,.7)', size: 18, t0: now });
   if (w.cycle) { S.cycleT = now + w.cycle[0]; S.cycleEj = false; sfx.cycle(k); }
   else ejectCasing(k);
   if (S.ammo[k] === 0) setTimeout(startReload, w.cycle ? w.cycle[0] + w.cycle[1] : 220);
   updHud();
 }
-function damage(t, d, head, x, y, now, src) {
+function damage(t, d, zone, x, y, now, src, extra = '', label) {
   if (t.dead) return;
-  d = Math.round(d);
-  t.hp -= d; t.hitT = now;
-  popups.push({ x, y, txt: head ? 'KAFA! ' + d : String(d), head, t0: now });
-  S.hm = { t0: now, head };
-  sfx.hit(head);
+  d = Math.max(1, Math.round(d));
+  const z = ZONES[zone];
+  t.hp -= d; t.hitT = now; t.ghostT = now + 380;
+  t.zd[zone] += d; t.zf[zone] = now; t.lastZone = zone;
+  if (S.zoneHits[zone] !== undefined && !label) S.zoneHits[zone]++;
+  const recent = popups.filter(o => now - o.t0 < 450).length;
+  popups.push({ dy: recent * 24, x, y, txt: (label || z.name) + ' −' + d + (extra ? '  ' + extra : ''), col: label ? '#ff9a3c' : z.col, size: zone === 'head' ? 30 : 24, t0: now });
+  S.hm = { t0: now, head: zone === 'head' };
+  sfx.hit(zone === 'head');
   if (t.hp <= 0) {
+    const head = zone === 'head' && !label;
     t.hp = 0; t.dead = now + 3500;
     S.kills++; if (head) S.heads++;
     if (S.killsBy[src] !== undefined) S.killsBy[src]++;
     S.score += head ? 150 : 100;
     sfx.kill(); buzz([30, 40, 60]);
-    showBanner(head ? 'KAFADAN ELENDİ!' : 'ELENDİ!');
+    const how = label ? (label === 'BOMBA' ? 'BOMBAYLA ELENDİ!' : 'HAVADAN ELENDİ!') : head ? 'KAFADAN ELENDİ!' : zone === 'leg' ? 'BACAĞINDAN VURULDU, ELENDİ!' : 'ELENDİ!';
+    showBanner(how);
+    killFeed((WEAPONS[src] ? WEAPONS[src].short : SRC_NAME[src] || '') + '  ▸  RAKİP ' + t.id + (head ? '  (KAFA)' : ''), head);
     if (S.kills % 2 === 0 && S.nades < 3) S.nades++;
     if (src !== 'air' && !S.air) {
       S.streak++;
@@ -431,8 +573,15 @@ function damage(t, d, head, x, y, now, src) {
         setTimeout(() => { if (S.running) { showBanner('HAVA SALDIRISI HAZIR!', true); sfx.reward(); updHud(); } }, 1150);
       }
     }
-  } else S.score += head ? 20 : 10;
+  } else S.score += z.pts;
   updHud();
+}
+function killFeed(txt, gold) {
+  const f = $('feed'), d = document.createElement('div');
+  d.textContent = txt; if (gold) d.className = 'g';
+  f.prepend(d);
+  while (f.children.length > 4) f.lastChild.remove();
+  setTimeout(() => d.remove(), 4500);
 }
 let bannerTO = null;
 function showBanner(t, gold) {
@@ -487,7 +636,7 @@ function explode(g, now, src = 'nade') {
     if (t.dead || now - t.seen > 800) continue;
     const cx = Math.max(t.x, Math.min(g.tx, t.x + t.w)), cy = Math.max(t.y, Math.min(g.ty, t.y + t.h));
     const dist = Math.hypot(cx - g.tx, cy - g.ty);
-    if (dist < R) damage(t, dist === 0 ? 120 : 35 + 85 * (1 - dist / R), false, t.x + t.w / 2, t.y + t.h * .35, now, src);
+    if (dist < R) damage(t, dist === 0 ? 120 : 35 + 85 * (1 - dist / R), 'body', t.x + t.w / 2, t.y + t.h * .35, now, src, '', src === 'air' ? 'HAVA SALDIRISI' : 'BOMBA');
   }
 }
 
@@ -983,38 +1132,117 @@ function drawPlane(x, y, s) {
   ctx.lineTo(-4, 6); ctx.lineTo(-18, 40); ctx.lineTo(-6, 40); ctx.lineTo(20, 6); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
+function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+const zoneCol = (t, z, now) => now - (t.zf[z] || 0) < 180 ? '#fff' : t.zd[z] >= 45 ? '#ff3b3b' : t.zd[z] > 0 ? '#ffcc00' : 'rgba(255,255,255,.5)';
+// küçük vücut şeması: vurulan bölge sarı/kırmızı yanar
+function bodyIcon(t, now, x, y) {
+  ctx.lineCap = 'round';
+  ctx.fillStyle = zoneCol(t, 'head', now); ctx.beginPath(); ctx.arc(x + 9, y + 5, 4.2, 0, 7); ctx.fill();
+  ctx.fillStyle = zoneCol(t, 'body', now); rrect(x + 5, y + 10.5, 8, 11, 2); ctx.fill();
+  ctx.strokeStyle = zoneCol(t, 'arm', now); ctx.lineWidth = 2.6; ctx.beginPath();
+  ctx.moveTo(x + 3, y + 12); ctx.lineTo(x + 1.5, y + 21); ctx.moveTo(x + 15, y + 12); ctx.lineTo(x + 16.5, y + 21); ctx.stroke();
+  ctx.strokeStyle = zoneCol(t, 'leg', now); ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(x + 7, y + 23.5); ctx.lineTo(x + 6, y + 33); ctx.moveTo(x + 11, y + 23.5); ctx.lineTo(x + 12, y + 33); ctx.stroke();
+}
+function zoneOutline(t, g, zone, col, alpha) {
+  ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3 / zoomNow; ctx.lineCap = 'round';
+  if (g) {
+    if (zone === 'head' && g.hc) { ctx.beginPath(); ctx.arc(g.hc.x, g.hc.y, g.hr, 0, 7); ctx.stroke(); }
+    else if (zone === 'body' && g.torso) { ctx.beginPath(); g.torso.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = alpha * .18; ctx.fill(); }
+    else for (const l of g.limbs) if (l.zone === zone) { ctx.globalAlpha = alpha * .45; ctx.lineWidth = l.r * 2; ctx.beginPath(); ctx.moveTo(l.a.x, l.a.y); ctx.lineTo(l.b.x, l.b.y); ctx.stroke(); }
+  } else {
+    const fr = { head: [.28, 0, .72, .17], body: [.2, .17, .8, .53], arm: [0, .17, 1, .53], leg: [.15, .53, .85, 1] }[zone];
+    ctx.strokeRect(t.x + t.w * fr[0], t.y + t.h * fr[1], t.w * (fr[2] - fr[0]), t.h * (fr[3] - fr[1]));
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+}
+function drawTarget(t, now, under) {
+  const g = zoneGeom(t);
+  const hitFlash = now - (t.hitT || 0) < 140;
+  // iskelet / köşeler
+  if (g && t.kp) {
+    const ok = i => t.kp[i] && t.kp[i].v > .35;
+    ctx.strokeStyle = t.dead ? 'rgba(160,160,160,.5)' : under ? 'rgba(255,80,80,.75)' : 'rgba(255,255,255,.38)';
+    ctx.lineWidth = 2 / zoomNow; ctx.beginPath();
+    for (const [i, j] of BONES) if (ok(i) && ok(j)) { ctx.moveTo(t.kp[i].x, t.kp[i].y); ctx.lineTo(t.kp[j].x, t.kp[j].y); }
+    ctx.stroke();
+    if (g.hc) { ctx.beginPath(); ctx.arc(g.hc.x, g.hc.y, g.hr, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = ctx.strokeStyle;
+    for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) if (ok(i)) { ctx.beginPath(); ctx.arc(t.kp[i].x, t.kp[i].y, 2.6 / zoomNow, 0, 7); ctx.fill(); }
+  }
+  const col = t.dead ? 'rgba(170,170,170,.8)' : hitFlash ? '#fff' : under ? '#ff3b3b' : 'rgba(255,255,255,.75)';
+  const L = Math.min(t.w, t.h) * .14;
+  ctx.strokeStyle = col; ctx.lineWidth = (hitFlash ? 4 : 2.5) / zoomNow; ctx.beginPath();
+  [[t.x, t.y, 1, 1], [t.x + t.w, t.y, -1, 1], [t.x, t.y + t.h, 1, -1], [t.x + t.w, t.y + t.h, -1, -1]].forEach(([x, y, sx, sy]) => {
+    ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L);
+  });
+  ctx.stroke();
+  // az önce vurulan bölgenin dış hattı
+  for (const z of ZKEYS) { const e = (now - (t.zf[z] || 0)) / 350; if (e < 1 && !t.dead) zoneOutline(t, g, z, ZONES[z].col, 1 - e); }
+  // nişangâhın altındaki bölge
+  if (under) { const z = zoneAt(t, toWorld(S.cx, S.cy), 0); if (z) zoneOutline(t, g, z, '#ff3b3b', .55); }
+
+  // can kartı (ekranda hep aynı boyda kalsın diye zoom'a göre küçültülür)
+  let ax = t.x + t.w / 2, ay = t.y;
+  if (g && g.hc) { ax = g.hc.x; ay = Math.min(t.y, g.hc.y - g.hr); }
+  ctx.save(); ctx.translate(ax, ay); ctx.scale(1 / zoomNow, 1 / zoomNow);
+  const cw = 154, ch = 42, yy = -ch - 12;
+  let x0 = -cw / 2, top = yy;
+  if (ay + yy / zoomNow < 62) { // başın üstünde yer yoksa (skor yazısına binmesin) yanına koy
+    const side = (g && g.hc ? g.hr : t.w * .25) * zoomNow + 12;
+    x0 = ax + (side + cw) / zoomNow < W ? side : -side - cw;
+    top = Math.max(-ch / 2, (6 - ay) * zoomNow);
+  }
+  ctx.fillStyle = 'rgba(8,10,12,.74)'; rrect(x0, top, cw, ch, 8); ctx.fill();
+  ctx.strokeStyle = t.dead ? 'rgba(255,59,59,.8)' : under ? '#ff3b3b' : 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+  if (top === yy) { ctx.fillStyle = 'rgba(8,10,12,.74)'; ctx.beginPath(); ctx.moveTo(-6, yy + ch); ctx.lineTo(6, yy + ch); ctx.lineTo(0, yy + ch + 7); ctx.fill(); }
+  bodyIcon(t, now, x0 + 7, top + 4);
+  ctx.textBaseline = 'alphabetic';
+  if (t.dead) {
+    ctx.fillStyle = '#ff3b3b'; ctx.font = '700 italic 20px Rajdhani,sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('ELENDİ', x0 + 30, top + 20);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.font = '600 12px Rajdhani,sans-serif';
+    ctx.fillText('Yeniden doğuyor ' + Math.max(0, (t.dead - now) / 1000).toFixed(1) + ' sn', x0 + 30, top + 35);
+  } else {
+    const f = t.hp / 100, fg = t.ghost / 100;
+    ctx.textAlign = 'left'; ctx.font = '700 13px Rajdhani,sans-serif'; ctx.fillStyle = '#fff';
+    ctx.fillText('RAKİP ' + t.id, x0 + 30, top + 15);
+    ctx.textAlign = 'right'; ctx.fillStyle = f > .5 ? '#4cd964' : f > .25 ? '#ffcc00' : '#ff3b3b';
+    ctx.font = '700 15px Rajdhani,sans-serif'; ctx.fillText(Math.ceil(t.hp) + ' HP', x0 + cw - 8, top + 15);
+    const bx0 = x0 + 30, bw = cw - 38, by = top + 22, bh = 9;
+    ctx.fillStyle = 'rgba(255,255,255,.12)'; rrect(bx0, by, bw, bh, 3); ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,200,.9)'; if (fg > 0) { rrect(bx0, by, bw * fg, bh, 3); ctx.fill(); }
+    const gr = ctx.createLinearGradient(bx0, 0, bx0 + bw, 0);
+    if (f > .5) { gr.addColorStop(0, '#2fbf55'); gr.addColorStop(1, '#6dea7f'); } else if (f > .25) { gr.addColorStop(0, '#e0a800'); gr.addColorStop(1, '#ffd84a'); } else { gr.addColorStop(0, '#c81e1e'); gr.addColorStop(1, '#ff5a4a'); }
+    ctx.fillStyle = gr; if (f > 0) { rrect(bx0, by, bw * f, bh, 3); ctx.fill(); }
+    ctx.fillStyle = 'rgba(8,10,12,.85)'; for (let i = 1; i < 4; i++) ctx.fillRect(bx0 + bw * i / 4 - 1, by, 2, bh);
+    if (hitFlash) { ctx.fillStyle = 'rgba(255,255,255,.35)'; rrect(bx0, by, bw, bh, 3); ctx.fill(); }
+    // son vurulan bölge
+    const lz = t.lastZone && now - t.hitT < 1500 ? ZONES[t.lastZone] : null;
+    ctx.textAlign = 'left'; ctx.font = '600 11px Rajdhani,sans-serif';
+    ctx.fillStyle = lz ? lz.col : 'rgba(255,255,255,.45)';
+    ctx.fillText(lz ? 'Son isabet: ' + lz.name : (t.respawnT && now - t.respawnT < 1500 ? 'Yeniden doğdu' : 'Sağlam'), bx0, top + 40);
+  }
+  ctx.restore();
+}
 function drawFx(now, dt) {
   ctx.clearRect(0, 0, W, H);
   const p = toWorld(S.cx, S.cy);
   S.locked = null;
+  const a = 1 - Math.exp(-dt * 14);
   for (const t of tracks) {
-    const a = 1 - Math.exp(-dt * 14);
     t.x += (t.tb.x - t.x) * a; t.y += (t.tb.y - t.y) * a; t.w += (t.tb.w - t.w) * a; t.h += (t.tb.h - t.h) * a;
-    if (t.dead && now > t.dead) { t.dead = 0; t.hp = 100; }
-    if (now - t.seen > 600) continue;
-    const under = !t.dead && p.x > t.x && p.x < t.x + t.w && p.y > t.y && p.y < t.y + t.h;
-    if (under) S.locked = t;
-    const hitFlash = now - (t.hitT || 0) < 120;
-    const col = t.dead ? 'rgba(170,170,170,.8)' : hitFlash ? '#fff' : under ? '#ff3b3b' : 'rgba(255,255,255,.75)';
-    const L = Math.min(t.w, t.h) * .18;
-    ctx.strokeStyle = col; ctx.lineWidth = hitFlash ? 5 : 3; ctx.beginPath();
-    [[t.x, t.y, 1, 1], [t.x + t.w, t.y, -1, 1], [t.x, t.y + t.h, 1, -1], [t.x + t.w, t.y + t.h, -1, -1]].forEach(([x, y, sx, sy]) => {
-      ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L);
-    });
-    ctx.stroke();
-    const bw = Math.min(t.w * .8, 150), bx = t.x + t.w / 2 - bw / 2, by = Math.max(8, t.y - 22);
-    if (t.dead) {
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(t.x + t.w / 2 - 60, t.y + t.h * .3, 120, 34);
-      ctx.fillStyle = '#ff3b3b'; ctx.font = '700 italic 24px Rajdhani,sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('ELENDİ', t.x + t.w / 2, t.y + t.h * .3 + 26);
-    } else {
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
-      const f = t.hp / 100;
-      ctx.fillStyle = f > .5 ? '#4cd964' : f > .25 ? '#ffcc00' : '#ff3b3b';
-      ctx.fillRect(bx, by, bw * f, 8);
-      ctx.fillStyle = '#fff'; ctx.font = '700 14px Rajdhani,sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText('RAKİP ' + t.id, bx, by - 6);
+    if (t.tk) {
+      if (!t.kp || t.kp.length !== t.tk.length) t.kp = t.tk.map(q => ({ ...q }));
+      else t.kp.forEach((q, i) => { const r = t.tk[i]; q.x += (r.x - q.x) * a; q.y += (r.y - q.y) * a; q.v = r.v; });
     }
+    if (t.dead && now > t.dead) { t.dead = 0; t.hp = 100; t.ghost = 100; t.zd = { head: 0, body: 0, arm: 0, leg: 0 }; t.respawnT = now; }
+    if (now > t.ghostT) t.ghost += (t.hp - t.ghost) * (1 - Math.exp(-dt * 5));
+    if (t.ghost < t.hp) t.ghost = t.hp;
+    if (now - t.seen > 700) continue;
+    const under = !t.dead && !!zoneAt(t, p, 0);
+    if (under) S.locked = t;
+    drawTarget(t, now, under);
   }
   $('xh').classList.toggle('lock', !!S.locked);
 
@@ -1030,13 +1258,26 @@ function drawFx(now, dt) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt;
     ctx.fillStyle = 'rgba(255,220,140,' + (s.life / .35) + ')'; ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
   }
+  for (let i = impacts.length - 1; i >= 0; i--) {
+    const m = impacts[i], e = (now - m.t0) / 300; if (e > 1) { impacts.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1 / zoomNow, 1 / zoomNow);
+    ctx.globalAlpha = 1 - e; ctx.strokeStyle = m.col; ctx.lineWidth = m.big ? 3 : 2;
+    const R0 = (m.big ? 8 : 4) + e * (m.big ? 22 : 10);
+    ctx.beginPath(); ctx.arc(0, 0, R0, 0, 7); ctx.stroke();
+    if (m.big) { ctx.beginPath(); for (let j = 0; j < 8; j++) { const an = j / 8 * Math.PI * 2 + .3; ctx.moveTo(Math.cos(an) * R0 * 1.2, Math.sin(an) * R0 * 1.2); ctx.lineTo(Math.cos(an) * R0 * 1.8, Math.sin(an) * R0 * 1.8); } ctx.stroke(); }
+    ctx.restore();
+  }
   for (let i = popups.length - 1; i >= 0; i--) {
-    const q = popups[i], a = (now - q.t0) / 800; if (a > 1) { popups.splice(i, 1); continue; }
-    ctx.globalAlpha = 1 - a; ctx.textAlign = 'center';
-    ctx.font = '700 ' + (q.head ? 30 : 24) + 'px Rajdhani,sans-serif';
-    ctx.fillStyle = q.head ? '#ffd23f' : '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
-    ctx.strokeText(q.txt, q.x + 20, q.y - 20 - a * 50); ctx.fillText(q.txt, q.x + 20, q.y - 20 - a * 50);
-    ctx.globalAlpha = 1;
+    const q = popups[i], e = (now - q.t0) / 900; if (e > 1) { popups.splice(i, 1); continue; }
+    if (q.dx === undefined) q.dx = 14 + (Math.random() - .5) * 40;
+    ctx.save(); ctx.translate(q.x + q.dx / zoomNow, q.y - (20 + e * 55 + (q.dy || 0)) / zoomNow); ctx.scale(1 / zoomNow, 1 / zoomNow);
+    const pop = e < .12 ? 1 + (1 - e / .12) * .5 : 1;
+    ctx.scale(pop, pop);
+    ctx.globalAlpha = e < .7 ? 1 : 1 - (e - .7) / .3; ctx.textAlign = 'center';
+    ctx.font = '700 italic ' + (q.size || 24) + 'px Rajdhani,sans-serif';
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.strokeText(q.txt, 0, 0); ctx.fillStyle = q.col || '#fff'; ctx.fillText(q.txt, 0, 0);
+    ctx.restore();
   }
   for (let i = planes.length - 1; i >= 0; i--) {
     const e = (now - planes[i].t0) / 1000; if (e > 2.4) { planes.splice(i, 1); continue; }
@@ -1198,7 +1439,7 @@ function begin() {
   clearTimeout(S.reloadTimer);
   resetState();
   tracks.forEach(t => { t.hp = 100; t.dead = 0; });
-  popups.length = sparks.length = grenades.length = booms.length = tracers.length = planes.length = 0;
+  impacts.length = popups.length = sparks.length = grenades.length = booms.length = tracers.length = planes.length = 0;
   if (scene) while (casings.length) scene.remove(casings.pop().m);
   S.ax = W / 2; S.ay = H / 2;
   S.running = true;
@@ -1209,6 +1450,7 @@ function endGame() {
   S.running = false; S.firing = false; S.aiming = false; updHud();
   const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
   $('eScore').textContent = S.score; $('eKills').textContent = S.kills; $('eHead').textContent = S.heads; $('eAcc').textContent = acc + '%';
+  $('eZones').textContent = 'İsabet: Kafa ' + S.zoneHits.head + ' · Gövde ' + S.zoneHits.body + ' · Kol ' + S.zoneHits.arm + ' · Bacak ' + S.zoneHits.leg;
   const fav = KEYS.reduce((a, b) => S.killsBy[b] > S.killsBy[a] ? b : a);
   $('eFav').textContent = S.killsBy[fav] ? 'En çok eleyen silah: ' + WEAPONS[fav].name + ' (' + S.killsBy[fav] + ')' : '';
   let best = 0;
