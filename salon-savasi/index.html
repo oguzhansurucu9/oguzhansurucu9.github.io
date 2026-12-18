@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Salon Savaşı</title>
+<meta name="claude:search" content="Telefonun arka kamerasıyla yatay oynanan, artırılmış gerçeklik tarzı birinci şahıs nişancı oyunu prototipi. Oyuncu kamerada görünen kişileri nişan alıp tabanca veya tüfekle ateş eder, bomba fırlatır; hedeflerin üstünde can barı çıkar. Koyu arayüz, büyük yuvarlak FIRE ve AIM tuşları, 3D silah ve 2 dakikalık tur.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Rajdhani,system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+#world{position:absolute;inset:0;transform-origin:50% 50%;transition:transform .18s ease-out}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#nocam{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#5d5448 0%,#2c2722 60%,#141210 100%)}
+#nocam::after{content:"";position:absolute;left:0;right:0;bottom:0;height:38%;background:linear-gradient(#6b5a45,#3a3026)}
+#fx,#gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hud{position:absolute;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
+.btn{pointer-events:auto;position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.08);color:#fff;font:700 15px Rajdhani,sans-serif;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);touch-action:none}
+.btn.on{background:rgba(255,255,255,.35)}
+.btn:active{background:rgba(255,255,255,.3)}
+#fire{width:100px;height:100px;right:calc(30px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));font-size:18px}
+#aim{width:88px;height:88px;left:calc(30px + env(safe-area-inset-left));bottom:calc(70px + env(safe-area-inset-bottom))}
+#nade{width:60px;height:60px;left:calc(44px + env(safe-area-inset-left));bottom:calc(176px + env(safe-area-inset-bottom))}
+#nade svg{width:30px;height:30px}
+#nade b{position:absolute;top:-6px;right:-6px;background:#ff8a1f;color:#000;border-radius:10px;font-size:13px;min-width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:none}
+#reload{width:56px;height:56px;right:calc(144px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));font-size:12px}
+#swap{width:56px;height:56px;right:calc(150px + env(safe-area-inset-right));bottom:calc(98px + env(safe-area-inset-bottom));font-size:11px}
+#pause{width:40px;height:40px;left:calc(16px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));font-size:14px;border-width:2px}
+#timer{position:absolute;left:calc(64px + env(safe-area-inset-left));top:calc(22px + env(safe-area-inset-top));font-weight:700;font-size:20px;font-style:italic;opacity:.9;text-shadow:0 1px 3px #000}
+#score{position:absolute;left:0;right:0;top:calc(16px + env(safe-area-inset-top));text-align:center;font-weight:700;font-size:22px;text-shadow:0 1px 4px #000}
+#score small{display:block;font-size:13px;font-weight:600;opacity:.8}
+#status{position:absolute;left:0;right:0;top:calc(66px + env(safe-area-inset-top));text-align:center;font-size:13px;font-weight:600;opacity:.75;text-shadow:0 1px 3px #000}
+#ammo{position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-shadow:0 1px 3px #000}
+#ammoTxt{font-weight:700;font-size:26px;line-height:1}
+#ammoTxt small{font-size:15px;opacity:.75}
+#wname{font-size:12px;font-weight:700;opacity:.8;letter-spacing:1px}
+#bar{display:flex;flex-direction:column-reverse;gap:2px;width:14px;height:min(150px,calc(100vh - 290px));min-height:60px}
+#bar i{display:block;flex:1;background:rgba(255,255,255,.25);border-radius:1px}
+#bar i.f{background:#fff}
+#xh{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;transition:transform .15s}
+#xh::before,#xh::after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#xh::before{left:21px;top:0;width:2px;height:44px;clip-path:polygon(0 0,100% 0,100% 35%,0 35%,0 65%,100% 65%,100% 100%,0 100%)}
+#xh::after{top:21px;left:0;height:2px;width:44px;clip-path:polygon(0 0,35% 0,35% 100%,0 100%,0 0,65% 0,100% 0,100% 100%,65% 100%)}
+#xh.lock::before,#xh.lock::after{background:#ff3b3b}
+#xh.ads{transform:scale(.6)}
+#banner{position:absolute;left:0;right:0;top:34%;text-align:center;font-weight:700;font-size:40px;font-style:italic;color:#ff3b3b;text-shadow:0 2px 8px #000;opacity:0;transform:scale(.8);transition:opacity .2s,transform .2s}
+#banner.show{opacity:1;transform:scale(1)}
+#flash{position:absolute;inset:0;background:#fff4d6;opacity:0;pointer-events:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;background:rgba(0,0,0,.72);text-align:center;pointer-events:auto;z-index:5}
+.ov.hide{display:none}
+.ov h1{font-size:54px;font-style:italic;line-height:.95;letter-spacing:1px}
+.ov h1 span{color:#ff8a1f}
+.ov p{font-size:17px;font-weight:500;max-width:360px;opacity:.9}
+.ov ul{list-style:none;font-size:15px;font-weight:600;opacity:.85;line-height:1.6}
+.big{pointer-events:auto;border:none;border-radius:14px;background:#ff8a1f;color:#111;font:700 24px Rajdhani,sans-serif;padding:14px 46px;letter-spacing:1px}
+.sec{pointer-events:auto;border:2px solid #fff;border-radius:14px;background:transparent;color:#fff;font:700 18px Rajdhani,sans-serif;padding:10px 30px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:8px 0}
+.stats div{font-size:13px;font-weight:600;opacity:.8}
+.stats b{display:block;font-size:34px;opacity:1}
+.ov{overflow-y:auto}
+@media (max-height:500px){.ov{gap:8px;padding:14px}.ov h1{font-size:38px}.ov p{font-size:15px}.ov ul{font-size:14px;line-height:1.4}.big{font-size:20px;padding:10px 40px}.stats b{font-size:28px}}
+#rotate{position:fixed;inset:0;z-index:20;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:30px;font-weight:700;font-size:22px}
+#rotate svg{width:90px;height:90px;animation:rot 2s ease-in-out infinite}
+#rotate small{font-size:15px;font-weight:500;opacity:.7}
+@keyframes rot{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (orientation:portrait){#rotate{display:flex}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="nocam"></div>
+    <video id="cam" playsinline muted autoplay></video>
+    <canvas id="fx"></canvas>
+  </div>
+  <canvas id="gl"></canvas>
+  <div id="flash"></div>
+  <div id="hud">
+    <div id="xh"></div>
+    <div id="banner"></div>
+    <button class="btn" id="pause" aria-label="Duraklat">❚❚</button>
+    <div id="timer">02:00</div>
+    <div id="score">0<small>0 ELENDİ</small></div>
+    <div id="status"></div>
+    <div id="ammo"><div id="ammoTxt">17<small>/17</small></div><div id="wname">TABANCA</div><div id="bar"></div></div>
+    <button class="btn" id="swap">SİLAH</button>
+    <button class="btn" id="reload">ŞARJÖR</button>
+    <button class="btn" id="fire">FIRE</button>
+    <button class="btn" id="aim">AIM</button>
+    <button class="btn" id="nade" aria-label="Bomba at"><svg viewBox="0 0 32 32"><ellipse cx="15" cy="19" rx="9" ry="10" fill="#6b7a3a" stroke="#fff" stroke-width="1.5"/><rect x="11" y="6" width="8" height="5" rx="1" fill="#ccc"/><path d="M19 8 q8 1 7 10" stroke="#ccc" stroke-width="2" fill="none"/><circle cx="9" cy="7" r="3" fill="none" stroke="#ccc" stroke-width="1.5"/></svg><b id="nadeN">3</b></button>
+  </div>
+
+  <div class="ov" id="start">
+    <h1>SALON<br><span>SAVAŞI</span></h1>
+    <p>Arka kamerayı aç, karşındakini nişan al, vur ya da bombayı fırlat.</p>
+    <ul>
+      <li>Nişangâhı kişinin üstüne getir → FIRE</li>
+      <li>Kafa vuruşu = 2 kat hasar</li>
+      <li>Bomba: kişinin dibine fırlat, alan hasarı verir</li>
+      <li>2 dakikada en çok skoru yap</li>
+    </ul>
+    <button class="big" id="go">BAŞLA</button>
+    <p style="font-size:13px;opacity:.6">Kamera izni istenecek. Görüntü telefonundan çıkmaz.</p>
+  </div>
+
+  <div class="ov hide" id="paused">
+    <h1>DURAKLATILDI</h1>
+    <button class="big" id="resume">DEVAM</button>
+    <button class="sec" id="quit">OYUNU BİTİR</button>
+  </div>
+
+  <div class="ov hide" id="end">
+    <h1>SÜRE <span>BİTTİ</span></h1>
+    <div class="stats">
+      <div><b id="eScore">0</b>SKOR</div>
+      <div><b id="eKills">0</b>ELENDİ</div>
+      <div><b id="eAcc">0%</b>İSABET</div>
+    </div>
+    <p id="eBest"></p>
+    <button class="big" id="again">TEKRAR OYNA</button>
+  </div>
+</div>
+<div id="rotate">
+  <svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3"><rect x="20" y="6" width="24" height="52" rx="5"/><circle cx="32" cy="51" r="2" fill="#fff"/></svg>
+  Telefonu yan çevir
+  <small>Salon Savaşı yatay oynanır</small>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const video = $('cam'), fx = $('fx'), ctx = fx.getContext('2d'), world = $('world'), stage = $('stage');
+let W = innerWidth, H = innerHeight;
+const DPR = Math.min(devicePixelRatio || 1, 2);
+
+/* ---------------- OYUN DURUMU ---------------- */
+const ROUND = 120;
+const WEAPONS = {
+  pistol: { name: 'TABANCA', mag: 17, dmg: 34, rate: 150, auto: false, reload: 1300, spread: 6 },
+  rifle:  { name: 'TÜFEK',   mag: 30, dmg: 22, rate: 100, auto: true,  reload: 1900, spread: 14 }
+};
+const S = {};
+function resetState() {
+  Object.assign(S, {
+    running: false, paused: false, time: ROUND, score: 0, kills: 0, shots: 0, hits: 0,
+    weapon: 'pistol', ammo: { pistol: 17, rifle: 30 }, reloading: 0, reloadDur: 1, reloadTimer: null,
+    nades: 3, throwing: false, lastShot: 0, firing: false, aiming: false,
+    kick: 0, swapT: 0, shake: 0, flashT: 0, hm: null, locked: null
+  });
+}
+resetState();
+
+let tracks = [], nextId = 1;
+const popups = [], sparks = [], grenades = [], booms = [];
+
+/* ---------------- SES ---------------- */
+let AC = null, noiseBuf = null;
+function initAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    const len = AC.sampleRate * 2;
+    noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    AC.resume();
+  } catch (e) { AC = null; }
+}
+function noise(dur, freq, gain, decay, type = 'lowpass') {
+  if (!AC) return;
+  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + decay);
+  s.connect(f); f.connect(g); g.connect(AC.destination);
+  s.start(t, Math.random()); s.stop(t + dur);
+}
+function tone(f0, f1, dur, gain, type = 'sine', delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  shot(w) {
+    noise(.4, w === 'rifle' ? 2400 : 3200, .9, w === 'rifle' ? .2 : .15);
+    noise(.06, 5000, .35, .04, 'highpass');
+    tone(160, 40, .14, .7);
+  },
+  empty() { tone(1900, 1500, .03, .2, 'square'); },
+  reload(d) { tone(900, 700, .05, .25, 'square'); tone(500, 450, .05, .25, 'square', d * .45 / 1000); tone(1300, 1100, .06, .3, 'square', d * .9 / 1000); },
+  hit(head) { tone(head ? 1700 : 1150, head ? 2100 : 1050, .09, .28, 'triangle'); },
+  kill() { tone(600, 900, .16, .3, 'triangle'); tone(900, 1400, .2, .3, 'triangle', .12); },
+  pin() { tone(2600, 2400, .05, .15, 'square'); tone(1200, 900, .08, .2, 'triangle', .1); },
+  bounce() { tone(300, 200, .06, .25, 'square'); },
+  boom() { noise(1.8, 800, 1.3, 1.5); noise(.35, 3200, .6, .25); tone(85, 28, 1.1, 1); },
+  swap() { tone(700, 500, .06, .2, 'square'); tone(400, 300, .06, .2, 'square', .15); }
+};
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+/* ---------------- KAMERA ---------------- */
+let camOK = false;
+async function startCam() {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+    });
+    video.srcObject = st;
+    await video.play();
+    camOK = true;
+  } catch (e) {
+    camOK = false;
+    video.style.display = 'none';
+    setStatus('Kamera açılamadı — izin ver ve sayfayı https:// adresinden aç');
+  }
+}
+function setStatus(t) { $('status').textContent = t; }
+
+/* ---------------- KİŞİ ALGILAMA ---------------- */
+let detector = null, detKind = '';
+function loadScript(src) {
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+}
+async function loadDetector() {
+  if (detector) return;
+  setStatus('Hedef algılama yükleniyor…');
+  try {
+    const V = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const L = V.ObjectDetector ? V : V.default;
+    const fs = await L.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const make = delegate => L.ObjectDetector.createFromOptions(fs, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite', delegate },
+      runningMode: 'VIDEO', scoreThreshold: .35, maxResults: 6, categoryAllowlist: ['person']
+    });
+    try { detector = await make('GPU'); } catch (e) { detector = await make('CPU'); }
+    detKind = 'mp';
+    setStatus(camOK ? 'Hedef algılama hazır' : '');
+    setTimeout(() => setStatus(''), 2500);
+    return;
+  } catch (e) { console.warn('MediaPipe yüklenemedi', e); }
+  try {
+    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js');
+    await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    detector = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+    detKind = 'coco';
+    setStatus('Hedef algılama hazır');
+    setTimeout(() => setStatus(''), 2500);
+  } catch (e) {
+    console.warn(e);
+    setStatus('Hedef algılama yüklenemedi — internet bağlantını kontrol et');
+  }
+}
+function toScreen(b) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  return { x: b.x * s + ox, y: b.y * s + oy, w: b.w * s, h: b.h * s };
+}
+let detBusy = false, lastDet = 0, lastTs = 0;
+async function runDetect(now) {
+  if (!detector || detBusy || !camOK || video.readyState < 2 || !video.videoWidth || now - lastDet < 90) return;
+  detBusy = true; lastDet = now;
+  try {
+    let raw = [];
+    if (detKind === 'mp') {
+      const ts = Math.max(Math.round(now), lastTs + 1); lastTs = ts;
+      const r = detector.detectForVideo(video, ts);
+      raw = r.detections.map(d => ({ x: d.boundingBox.originX, y: d.boundingBox.originY, w: d.boundingBox.width, h: d.boundingBox.height }));
+    } else {
+      const r = await detector.detect(video, 6, .4);
+      raw = r.filter(d => d.class === 'person').map(d => ({ x: d.bbox[0], y: d.bbox[1], w: d.bbox[2], h: d.bbox[3] }));
+    }
+    ingest(raw.map(toScreen), performance.now());
+  } catch (e) { console.warn(e); }
+  detBusy = false;
+}
+function iou(a, b) {
+  const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+  const i = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+  return i / (a.w * a.h + b.w * b.h - i || 1);
+}
+function ingest(dets, now) {
+  const used = new Set();
+  for (const d of dets) {
+    let best = null, bi = .15;
+    for (const t of tracks) { if (used.has(t)) continue; const v = iou(t.tb, d); if (v > bi) { bi = v; best = t; } }
+    if (!best) {
+      for (const t of tracks) {
+        if (used.has(t)) continue;
+        const dx = (t.tb.x + t.tb.w / 2) - (d.x + d.w / 2), dy = (t.tb.y + t.tb.h / 2) - (d.y + d.h / 2);
+        if (Math.hypot(dx, dy) < Math.max(d.w, d.h) * .6) { best = t; break; }
+      }
+    }
+    if (!best) { best = { id: nextId++, hp: 100, dead: 0, x: d.x, y: d.y, w: d.w, h: d.h, tb: d, seen: now }; tracks.push(best); }
+    best.tb = d; best.seen = now; used.add(best);
+  }
+  tracks = tracks.filter(t => now - t.seen < 3000);
+}
+const toWorld = (px, py) => ({ x: W / 2 + (px - W / 2) / zoomNow, y: H / 2 + (py - H / 2) / zoomNow });
+function hitTest(wx, wy, now) {
+  let best = null, area = Infinity;
+  for (const t of tracks) {
+    if (now - t.seen > 500 || t.dead) continue;
+    const m = t.w * .04;
+    if (wx >= t.x - m && wx <= t.x + t.w + m && wy >= t.y - m && wy <= t.y + t.h + m && t.w * t.h < area) { best = t; area = t.w * t.h; }
+  }
+  return best;
+}
+
+/* ---------------- ATEŞ / HASAR ---------------- */
+function tryFire(now) {
+  const w = WEAPONS[S.weapon];
+  if (!S.running || S.paused || S.reloading || S.throwing || S.swapT) return;
+  if (now - S.lastShot < w.rate) return;
+  if (S.ammo[S.weapon] <= 0) { sfx.empty(); S.lastShot = now; startReload(); return; }
+  S.lastShot = now; S.ammo[S.weapon]--; S.shots++;
+  sfx.shot(S.weapon); S.kick = 1; S.flashT = now; buzz(15);
+  const sp = S.aiming ? w.spread * .25 : w.spread;
+  const px = W / 2 + (Math.random() - .5) * sp * 2, py = H / 2 + (Math.random() - .5) * sp * 2;
+  const p = toWorld(px, py);
+  const t = hitTest(p.x, p.y, now);
+  if (t) {
+    const head = p.y < t.y + t.h * .2;
+    damage(t, w.dmg * (head ? 2 : 1), head, p.x, p.y, now);
+    S.hits++;
+  } else {
+    for (let i = 0; i < 6; i++) sparks.push({ x: p.x, y: p.y, vx: (Math.random() - .5) * 260, vy: (Math.random() - .8) * 260, life: .35 });
+  }
+  if (S.ammo[S.weapon] === 0) setTimeout(startReload, 220);
+  updHud();
+}
+function damage(t, d, head, x, y, now) {
+  if (t.dead) return;
+  d = Math.round(d);
+  t.hp -= d;
+  popups.push({ x, y, txt: head ? 'KAFA! ' + d : String(d), head, t0: now });
+  S.hm = { t0: now, head };
+  sfx.hit(head);
+  if (t.hp <= 0) {
+    t.hp = 0; t.dead = now + 3500;
+    S.kills++; S.score += head ? 150 : 100;
+    sfx.kill(); buzz([30, 40, 60]);
+    showBanner(head ? 'KAFADAN ELENDİ!' : 'ELENDİ!');
+  } else S.score += head ? 20 : 10;
+  updHud();
+}
+let bannerTO = null;
+function showBanner(t) {
+  const b = $('banner'); b.textContent = t; b.classList.add('show');
+  clearTimeout(bannerTO); bannerTO = setTimeout(() => b.classList.remove('show'), 1100);
+}
+function startReload() {
+  const key = S.weapon, w = WEAPONS[key];
+  if (S.reloading || S.ammo[key] >= w.mag || !S.running) return;
+  S.reloading = performance.now() + w.reload; S.reloadDur = w.reload;
+  sfx.reload(w.reload);
+  S.reloadTimer = setTimeout(() => { S.ammo[key] = w.mag; S.reloading = 0; updHud(); }, w.reload);
+}
+function swapWeapon() {
+  if (!S.running || S.swapT || S.throwing) return;
+  clearTimeout(S.reloadTimer); S.reloading = 0;
+  S.swapT = performance.now(); sfx.swap();
+  setTimeout(() => { S.weapon = S.weapon === 'pistol' ? 'rifle' : 'pistol'; updHud(); }, 220);
+  setTimeout(() => { S.swapT = 0; }, 450);
+}
+function throwNade() {
+  if (!S.running || S.paused || S.nades <= 0 || S.throwing) return;
+  S.nades--; S.throwing = true; S.firing = false;
+  sfx.pin(); updHud();
+  grenades.push({ t0: performance.now(), tx: W / 2, ty: H / 2 + H * .06, bounced: false });
+  setTimeout(() => { S.throwing = false; }, 750);
+}
+function explode(g, now) {
+  booms.push({ x: g.tx, y: g.ty, t0: now, parts: Array.from({ length: 46 }, () => {
+    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 520;
+    return { vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, s: 3 + Math.random() * 5, c: Math.random() < .5 ? '#ffb347' : '#ff6a1a' };
+  }), smoke: Array.from({ length: 14 }, () => ({ dx: (Math.random() - .5) * 160, dy: (Math.random() - .5) * 90 - 30, r: 30 + Math.random() * 50 })) });
+  sfx.boom(); buzz([80, 40, 120]);
+  S.shake = 1;
+  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = .85;
+  requestAnimationFrame(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; });
+  const R = Math.min(W, H) * .38;
+  for (const t of tracks) {
+    if (t.dead || now - t.seen > 800) continue;
+    const cx = Math.max(t.x, Math.min(g.tx, t.x + t.w)), cy = Math.max(t.y, Math.min(g.ty, t.y + t.h));
+    const dist = Math.hypot(cx - g.tx, cy - g.ty);
+    if (dist < R) damage(t, dist === 0 ? 120 : 35 + 85 * (1 - dist / R), false, t.x + t.w / 2, t.y + t.h * .35, now);
+  }
+}
+
+/* ---------------- HUD ---------------- */
+function updHud() {
+  const w = WEAPONS[S.weapon], a = S.ammo[S.weapon];
+  $('ammoTxt').innerHTML = a + '<small>/' + w.mag + '</small>';
+  $('wname').textContent = w.name;
+  const bar = $('bar');
+  if (bar.childElementCount !== w.mag) bar.innerHTML = '<i></i>'.repeat(w.mag);
+  [...bar.children].forEach((el, i) => el.classList.toggle('f', i < a));
+  $('score').innerHTML = S.score + '<small>' + S.kills + ' ELENDİ</small>';
+  $('nadeN').textContent = S.nades;
+  $('nade').style.opacity = S.nades ? 1 : .4;
+  $('aim').classList.toggle('on', S.aiming);
+  $('xh').classList.toggle('ads', S.aiming);
+}
+function fmt(s) { s = Math.max(0, Math.ceil(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+
+/* ---------------- 3D SİLAHLAR ---------------- */
+let renderer = null, scene, cam3, guns = {}, flashes = {}, flashLight;
+const HIP = { pistol: { p: [.2, -.19, -.56], r: [.04, .1, -.04] }, rifle: { p: [.24, -.2, -.62], r: [.03, .09, -.05] } };
+const ADS = { pistol: { p: [0, -.115, -.5], r: [0, 0, 0] }, rifle: { p: [0, -.075, -.5], r: [0, 0, 0] } };
+const gp = { p: [.17, -.2, -.56], r: [0, 0, 0] };
+function initThree() {
+  if (!window.THREE) return;
+  const T = THREE;
+  renderer = new T.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true });
+  renderer.setPixelRatio(DPR);
+  scene = new T.Scene();
+  cam3 = new T.PerspectiveCamera(55, W / H, .01, 20);
+  scene.add(new T.HemisphereLight(0xffffff, 0x3a3530, 1.1));
+  const dl = new T.DirectionalLight(0xffffff, 1.3); dl.position.set(1, 2, 1.5); scene.add(dl);
+  const dl2 = new T.DirectionalLight(0xbcd4ff, .5); dl2.position.set(-2, .5, -1); scene.add(dl2);
+  flashLight = new T.PointLight(0xffaa55, 0, 1.2); scene.add(flashLight);
+
+  const M = (c, m = .4, r = .5) => new T.MeshStandardMaterial({ color: c, metalness: m, roughness: r });
+  const box = (g, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  const cyl = (g, r1, r2, len, mat, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0) => { const m = new T.Mesh(new T.CylinderGeometry(r1, r2, len, 16), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  const glove = M(0x17181a, 0, .95), glove2 = M(0x26272a, 0, .9), sleeve = M(0x2f3a2c, 0, .95);
+  const finger = (g, x, y, z, len, rx = Math.PI / 2, ry = 0, rz = 0, mat = glove) => cyl(g, .055, .05, len, mat, x, y, z, rx, ry, rz);
+
+  // ---- TABANCA ----
+  const P = new T.Group();
+  const slideM = M(0x3d4147, .75, .3), polyM = M(0x141619, .1, .7), brass = M(0xd28a3a, .85, .3);
+  box(P, .26, .24, 1.0, slideM, 0, .14, 0);
+  for (let i = 0; i < 7; i++) box(P, .272, .17, .022, polyM, 0, .14, .26 + i * .035);
+  for (let i = 0; i < 4; i++) box(P, .272, .12, .02, polyM, 0, .16, -.3 - i * .035);
+  box(P, .275, .085, .2, brass, .005, .21, -.04);
+  cyl(P, .05, .05, .05, M(0x050505, .4, .6), 0, .12, -.51);
+  box(P, .05, .06, .05, polyM, 0, .29, -.44); box(P, .2, .06, .06, polyM, 0, .29, .46);
+  box(P, .245, .16, .82, polyM, 0, -.04, .06);
+  box(P, .25, .64, .32, polyM, 0, -.4, .34, -.28);
+  const tg = new T.Mesh(new T.TorusGeometry(.11, .022, 8, 16, Math.PI), polyM); tg.position.set(0, -.12, -.03); tg.rotation.set(0, Math.PI / 2, Math.PI); P.add(tg);
+  box(P, .04, .1, .03, slideM, 0, -.15, .0, .3);
+  box(P, .34, .44, .36, glove, 0, -.43, .37, -.28);
+  for (let i = 0; i < 3; i++) finger(P, .02, -.27 - i * .12, .14 + i * .035, .36, 0, 0, Math.PI / 2);
+  finger(P, .15, -.09, -.02, .3);
+  finger(P, -.15, -.12, .2, .32, Math.PI / 2, 0, 0, glove2);
+  box(P, .2, .4, .38, glove2, -.21, -.43, .34, -.28, 0, .15);
+  cyl(P, .16, .17, 1.3, sleeve, .05, -.95, 1.0, -1.0);
+  cyl(P, .15, .16, 1.3, sleeve, -.35, -.95, .95, -1.0, 0, .3);
+  P.scale.setScalar(.22);
+  flashes.pistol = makeFlash(P, [0, .12, -.6]);
+  guns.pistol = P; scene.add(P);
+
+  // ---- TÜFEK ----
+  const R = new T.Group();
+  const metal = M(0x2c2f33, .75, .35), metal2 = M(0x41454a, .7, .3), wood = M(0x6e3d1c, .05, .55), mag = M(0x7c3418, .1, .5);
+  box(R, .2, .26, 1.2, metal, 0, 0, 0);
+  box(R, .19, .08, 1.1, metal2, 0, .16, .02);
+  for (let i = 0; i < 6; i++) box(R, .2, .02, .03, metal, 0, .2, -.35 + i * .13);
+  box(R, .24, .2, .56, wood, 0, -.02, -.88);
+  box(R, .2, .11, .46, wood, 0, .15, -.86);
+  cyl(R, .036, .036, 1.0, metal, 0, .04, -1.6);
+  cyl(R, .03, .03, .5, metal, 0, .15, -1.3);
+  box(R, .05, .17, .05, metal, 0, .15, -1.95);
+  cyl(R, .058, .052, .16, M(0x0e0e0e, .6, .4), 0, .04, -2.12);
+  box(R, .06, .06, .08, metal, 0, .2, -.62);
+  box(R, .16, .34, .24, mag, 0, -.28, -.28, .15);
+  box(R, .16, .3, .23, mag, 0, -.55, -.38, .35);
+  box(R, .16, .26, .22, mag, 0, -.78, -.55, .58);
+  box(R, .18, .42, .2, wood, 0, -.33, .42, -.35);
+  box(R, .04, .03, .3, metal, 0, -.17, .15);
+  box(R, .18, .27, .95, wood, 0, -.08, 1.1, .12);
+  // eller
+  box(R, .32, .4, .32, glove, 0, -.36, .47, -.35);
+  finger(R, .14, -.12, .14, .3);
+  for (let i = 0; i < 3; i++) finger(R, .02, -.3 - i * .11, .28 + i * .04, .34, 0, 0, Math.PI / 2);
+  cyl(R, .16, .17, 1.3, sleeve, .05, -.95, 1.15, -1.0);
+  box(R, .34, .2, .42, glove2, -.03, -.18, -.9);
+  for (let i = 0; i < 3; i++) finger(R, -.17, -.02, -1.02 + i * .12, .2, 0, 0, Math.PI / 2, glove2);
+  cyl(R, .15, .16, 1.5, sleeve, -.4, -.75, -.35, -.75, 0, .5);
+  R.scale.setScalar(.2);
+  flashes.rifle = makeFlash(R, [0, .04, -2.3]);
+  guns.rifle = R; scene.add(R);
+  resize();
+}
+function makeFlash(g, pos) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,220,1)'); gr.addColorStop(.25, 'rgba(255,200,90,.95)'); gr.addColorStop(.6, 'rgba(255,120,20,.35)'); gr.addColorStop(1, 'rgba(255,80,0,0)');
+  x.fillStyle = gr;
+  x.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 22 : 64; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+  x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  sp.position.set(...pos); sp.scale.setScalar(.9); sp.visible = false; g.add(sp);
+  return sp;
+}
+function animGun(dt, now) {
+  if (!renderer) return;
+  const key = S.weapon, base = S.aiming ? ADS[key] : HIP[key];
+  const k = 1 - Math.exp(-dt * 12);
+  for (let i = 0; i < 3; i++) { gp.p[i] += (base.p[i] - gp.p[i]) * k; gp.r[i] += (base.r[i] - gp.r[i]) * k; }
+  S.kick *= Math.exp(-dt * 16);
+  let dip = 0, tilt = 0;
+  if (S.reloading) { const p = 1 - (S.reloading - now) / S.reloadDur; dip = Math.sin(Math.max(0, Math.min(1, p)) * Math.PI); tilt = dip; }
+  if (S.swapT) dip = Math.max(dip, Math.sin(Math.min(1, (now - S.swapT) / 450) * Math.PI) * 1.4);
+  if (S.throwing) dip = Math.max(dip, .9);
+  const bob = S.aiming ? .3 : 1;
+  for (const k2 in guns) {
+    const g = guns[k2]; g.visible = k2 === key;
+    if (!g.visible) continue;
+    g.position.set(
+      gp.p[0] + Math.sin(now / 900) * .004 * bob,
+      gp.p[1] + Math.sin(now / 450) * .003 * bob - dip * .14 + S.kick * .008,
+      gp.p[2] + S.kick * (key === 'rifle' ? .045 : .06)
+    );
+    g.rotation.set(gp.r[0] + S.kick * (key === 'rifle' ? .1 : .22) - tilt * .35, gp.r[1], gp.r[2] + tilt * .6);
+  }
+  const fl = now - S.flashT < 55;
+  for (const k2 in flashes) { const f = flashes[k2]; f.visible = fl && k2 === key; if (f.visible) { f.material.rotation = Math.random() * 6; f.scale.setScalar(.7 + Math.random() * .5); } }
+  flashLight.intensity = fl ? 3 : 0;
+  flashLight.position.set(gp.p[0], gp.p[1] + .05, gp.p[2] - .35);
+  renderer.render(scene, cam3);
+}
+
+/* ---------------- ÇİZİM ---------------- */
+function drawGrenade(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#56622e'; ctx.beginPath(); ctx.ellipse(0, r * .15, r * .85, r, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = r * .08;
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(-r * .8, r * .15 + i * r * .4); ctx.lineTo(r * .8, r * .15 + i * r * .4); ctx.stroke(); }
+  ctx.fillStyle = '#bbb'; ctx.fillRect(-r * .3, -r * 1.05, r * .6, r * .35);
+  ctx.restore();
+}
+function drawFx(now, dt) {
+  ctx.clearRect(0, 0, W, H);
+  const p = toWorld(W / 2, H / 2);
+  S.locked = null;
+  for (const t of tracks) {
+    const a = 1 - Math.exp(-dt * 14);
+    t.x += (t.tb.x - t.x) * a; t.y += (t.tb.y - t.y) * a; t.w += (t.tb.w - t.w) * a; t.h += (t.tb.h - t.h) * a;
+    if (t.dead && now > t.dead) { t.dead = 0; t.hp = 100; }
+    if (now - t.seen > 600) continue;
+    const under = !t.dead && p.x > t.x && p.x < t.x + t.w && p.y > t.y && p.y < t.y + t.h;
+    if (under) S.locked = t;
+    const col = t.dead ? 'rgba(170,170,170,.8)' : under ? '#ff3b3b' : 'rgba(255,255,255,.75)';
+    const L = Math.min(t.w, t.h) * .18;
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath();
+    [[t.x, t.y, 1, 1], [t.x + t.w, t.y, -1, 1], [t.x, t.y + t.h, 1, -1], [t.x + t.w, t.y + t.h, -1, -1]].forEach(([x, y, sx, sy]) => {
+      ctx.moveTo(x + sx * L, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * L);
+    });
+    ctx.stroke();
+    const bw = Math.min(t.w * .8, 150), bx = t.x + t.w / 2 - bw / 2, by = Math.max(8, t.y - 22);
+    if (t.dead) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(t.x + t.w / 2 - 60, t.y + t.h * .3, 120, 34);
+      ctx.fillStyle = '#ff3b3b'; ctx.font = '700 italic 24px Rajdhani,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ELENDİ', t.x + t.w / 2, t.y + t.h * .3 + 26);
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+      const f = t.hp / 100;
+      ctx.fillStyle = f > .5 ? '#4cd964' : f > .25 ? '#ffcc00' : '#ff3b3b';
+      ctx.fillRect(bx, by, bw * f, 8);
+      ctx.fillStyle = '#fff'; ctx.font = '700 14px Rajdhani,sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('RAKİP ' + t.id, bx, by - 6);
+    }
+  }
+  $('xh').classList.toggle('lock', !!S.locked);
+
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.life -= dt; if (s.life <= 0) { sparks.splice(i, 1); continue; }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt;
+    ctx.fillStyle = 'rgba(255,220,140,' + (s.life / .35) + ')'; ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
+  }
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const q = popups[i], a = (now - q.t0) / 800; if (a > 1) { popups.splice(i, 1); continue; }
+    ctx.globalAlpha = 1 - a; ctx.textAlign = 'center';
+    ctx.font = '700 ' + (q.head ? 30 : 24) + 'px Rajdhani,sans-serif';
+    ctx.fillStyle = q.head ? '#ffd23f' : '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.strokeText(q.txt, q.x + 20, q.y - 20 - a * 50); ctx.fillText(q.txt, q.x + 20, q.y - 20 - a * 50);
+    ctx.globalAlpha = 1;
+  }
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const g = grenades[i], e = (now - g.t0) / 1000;
+    if (e < .65) {
+      const k = e / .65, sx = W * .85, sy = H * 1.05;
+      const x = sx + (g.tx - sx) * k, y = sy + (g.ty - sy) * k - Math.sin(k * Math.PI) * H * .35;
+      drawGrenade(x, y, 30 - 18 * k, e * 14);
+    } else if (e < 1.7) {
+      if (!g.bounced) { g.bounced = true; sfx.bounce(); }
+      const b = Math.abs(Math.sin((e - .65) * 9)) * Math.max(0, 1 - (e - .65) * 2.5) * 18;
+      drawGrenade(g.tx, g.ty - b, 12, 1.2);
+      if (Math.floor(e * 8) % 2) { ctx.fillStyle = 'rgba(255,60,40,.9)'; ctx.beginPath(); ctx.arc(g.tx, g.ty - b - 13, 3, 0, 7); ctx.fill(); }
+    } else { grenades.splice(i, 1); explode(g, now); }
+  }
+  for (let i = booms.length - 1; i >= 0; i--) {
+    const b = booms[i], e = (now - b.t0) / 1000; if (e > 1.6) { booms.splice(i, 1); continue; }
+    for (const s of b.smoke) {
+      const a = Math.max(0, .55 - e * .35);
+      ctx.fillStyle = 'rgba(70,65,60,' + a + ')';
+      ctx.beginPath(); ctx.arc(b.x + s.dx * (.4 + e), b.y + s.dy * (.4 + e) - e * 40, s.r * (.6 + e), 0, 7); ctx.fill();
+    }
+    if (e < .45) {
+      const r = Math.min(W, H) * (.08 + e * .7), g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
+      g.addColorStop(0, 'rgba(255,255,230,' + (1 - e / .45) + ')'); g.addColorStop(.35, 'rgba(255,170,60,' + (.9 - e * 2) + ')'); g.addColorStop(1, 'rgba(255,80,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.fill();
+    }
+    if (e < .9) for (const q of b.parts) {
+      const x = b.x + q.vx * e, y = b.y + q.vy * e + 600 * e * e;
+      ctx.fillStyle = q.c; ctx.globalAlpha = 1 - e / .9; ctx.fillRect(x, y, q.s, q.s); ctx.globalAlpha = 1;
+    }
+  }
+  if (S.hm) {
+    const a = (now - S.hm.t0) / 260;
+    if (a > 1) S.hm = null;
+    else {
+      const c = W / 2, m = H / 2, r1 = 10, r2 = 20 + a * 4;
+      ctx.strokeStyle = S.hm.head ? 'rgba(255,210,63,' + (1 - a) + ')' : 'rgba(255,255,255,' + (1 - a) + ')';
+      ctx.lineWidth = 3; ctx.beginPath();
+      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(c + sx * r1, m + sy * r1); ctx.lineTo(c + sx * r2, m + sy * r2); }
+      ctx.stroke();
+    }
+  }
+}
+
+/* ---------------- DÖNGÜ ---------------- */
+let last = performance.now(), zoomNow = 1;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const portrait = innerHeight > innerWidth;
+  if (portrait) S.firing = false;
+  if (S.running && !S.paused && !portrait) {
+    S.time -= dt;
+    $('timer').textContent = fmt(S.time);
+    if (S.time <= 0) endGame();
+    if (S.firing && WEAPONS[S.weapon].auto) tryFire(now);
+  }
+  zoomNow += ((S.aiming ? 1.6 : 1) - zoomNow) * (1 - Math.exp(-dt * 12));
+  S.shake *= Math.exp(-dt * 5);
+  const sh = S.shake * 14;
+  world.style.transform = 'translate(' + ((Math.random() - .5) * sh) + 'px,' + ((Math.random() - .5) * sh) + 'px) scale(' + zoomNow + ')';
+  runDetect(now);
+  drawFx(now, dt);
+  animGun(dt, now);
+  requestAnimationFrame(loop);
+}
+
+function resize() {
+  W = innerWidth; H = innerHeight;
+  fx.width = W * DPR; fx.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (renderer) { renderer.setSize(W, H, false); cam3.aspect = W / H; cam3.updateProjectionMatrix(); }
+}
+addEventListener('resize', resize);
+
+/* ---------------- KONTROLLER ---------------- */
+const press = (id, fn) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(e); });
+press('fire', () => { S.firing = true; tryFire(performance.now()); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => $('fire').addEventListener(ev, () => { S.firing = false; }));
+press('aim', () => { if (!S.running) return; S.aiming = !S.aiming; updHud(); });
+press('nade', throwNade);
+press('reload', startReload);
+press('swap', swapWeapon);
+press('pause', () => { if (!S.running) return; S.paused = true; S.firing = false; $('paused').classList.remove('hide'); });
+$('resume').onclick = () => { S.paused = false; $('paused').classList.add('hide'); };
+$('quit').onclick = () => { $('paused').classList.add('hide'); S.paused = false; endGame(); };
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function begin() {
+  clearTimeout(S.reloadTimer);
+  resetState();
+  tracks.forEach(t => { t.hp = 100; t.dead = 0; });
+  popups.length = sparks.length = grenades.length = booms.length = 0;
+  S.running = true;
+  updHud();
+}
+function endGame() {
+  if (!S.running) return;
+  S.running = false; S.firing = false; S.aiming = false; updHud();
+  const acc = S.shots ? Math.round(S.hits / S.shots * 100) : 0;
+  $('eScore').textContent = S.score; $('eKills').textContent = S.kills; $('eAcc').textContent = acc + '%';
+  let best = 0;
+  try { best = +localStorage.getItem('salonBest') || 0; if (S.score > best) { localStorage.setItem('salonBest', S.score); best = S.score; } } catch (e) {}
+  $('eBest').textContent = 'En iyi skor: ' + Math.max(best, S.score);
+  $('end').classList.remove('hide');
+}
+$('go').onclick = async () => {
+  $('go').disabled = true; $('go').textContent = 'AÇILIYOR…';
+  initAudio();
+  try {
+    const de = document.documentElement;
+    if (de.requestFullscreen && !/iPhone|iPad/.test(navigator.userAgent)) await de.requestFullscreen();
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (e) {}
+  await startCam();
+  $('start').classList.add('hide');
+  loadDetector();
+  begin();
+};
+$('again').onclick = () => { $('end').classList.add('hide'); if (AC) AC.resume(); begin(); };
+
+initThree();
+resize();
+updHud();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
